@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <base target="_blank">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="assets/icon.png">
+    <title>MS-PPO: Morphological-Symmetry-Equivariant Policy for Legged Robot Locomotion</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bulma/0.9.3/css/bulma.min.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+
+    <!-- Set initial theme and update images before first paint to prevent flashing or mismatch images -->
+    <script>
+        (function () {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+        })();
+
+        (function () {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+
+            // Update dark/light images immediately
+            window.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('img[data-dark-src]').forEach(img => {
+                const desiredSrc = img.getAttribute(prefersDark ? 'data-dark-src' : 'data-light-src');
+                img.src = desiredSrc;
+            });
+            });
+        })();
+    </script>
+
+    <script>
+        MathJax = {
+          tex: {
+            inlineMath: [['$', '$'], ['\\(', '\\)']]
+          }
+        };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.0/es5/tex-mml-chtml.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/js/all.min.js"></script>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-291MD67PHF"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-291MD67PHF');
+    </script>
+</head>
+<body>
+    <section class="section">
+        <div class="container">
+            <button class="button dark-mode-toggle is-medium" onclick="toggleDarkMode()">
+                <span class="icon">
+                    <i class="fas fa-moon" id="theme-icon"></i>
+                </span>
+            </button>
+            <div class="content">
+                <div class="toc-container">
+                    <div class="toc-content">
+                        <aside class="menu">
+                            <p class="menu-label">
+                                Table of Contents
+                            </p>
+                            <ul class="menu-list">
+                                <li><a href="#method" target="_self">Method</a></li>
+                                <li><a href="#go2-sim" target="_self">Walk-to-One-Side with Go2 Robot</a></li>
+                                <li><a href="#cyberdog2-sim" target="_self">Bipedal Locomotion with Cyberdog2 Robot</a></li>
+                                <li><a href="#go2-real" target="_self">Real-World Experiments with Go2 Robot</a></li>
+                            </ul>
+                        </aside>
+                    </div>
+                </div>
+
+                <h1 class="title is-1 is-size-2-mobile mt-0">MS-PPO: Morphological-Symmetry-Equivariant Policy for Legged Robot Locomotion</h1>
+                
+                <div class="author-info">
+                    <p class="is-size-5">
+                        ICRA 2026 Submission
+                    </p>
+                    <p class="subtitle">
+                        <div class="is-inline-block is-size-5"><a class="has-text-weight-semibold" href="">Anonoumous Authors</a></div>
+                    </p>
+                    <p></p>
+                </div>
+                
+                <div class="video-card">
+                    <video autoplay controls loop muted playsinline alt="Teaser Video">
+                        <source src="assets/videos/teaser.mp4" type="video/mp4">
+                    </video>
+                </div>
+
+                <h2 id="abstract" class="title is-4 mb-2">Abstract</h2>
+                <p style="font-size: 0.95em">
+                    Reinforcement learning has recently enabled impressive locomotion performance on quadrupeds and other articulated robots, yet most policy architectures remain morphology- and symmetry-agnostic, leading to inefficient training and weak generalization. This work introduces MS-PPO, a morphology-symmetry-equivariant policy learning framework that encodes robot kinematic structure and morphological symmetries directly into the policy network. We construct a graph-based neural architecture that is provably equivariant to morphological group actions, ensuring consistent responses under sagittal-plane reflections while maintaining invariance in value estimation. This design eliminates the need for reward shaping or data augmentation, which are typically required to enforce symmetry. We evaluate MS-PPO in simulation on Unitree Go2 and Xiaomi Cyberdog2 robots across multiple locomotion tasks, including trotting, pronking, slope walking, and bipedal turning, and further deploy policies on hardware. Extensive experiments show that MS-PPO achieves superior training stability, command generalization ability, and sample efficiency in challenging tasks, compared to state-of-the-art baselines. These findings demonstrate that embedding both kinematic structure and morphological symmetry into policy learning provides a powerful inductive bias for legged robot locomotion control.
+                </p>
+
+                <hr class="divider">
+
+                <h2 id="method" class="title is-3">Method</h2>
+                <img src="assets/framework.png" alt="MS-PPO Framework" data-dark-src="assets/framework-dark.png" data-light-src="assets/framework.png">
+
+                <p class="is-size-6">
+                    <b>Overall framework of MS-PPO: </b>Common and privileged observations are first converted into a graph data structure where the graph is constructed from the robot kinematic connectivity. These are then fed into the MS-GNN-Inv critic network to predict the state value, while common observations are input to the MS-GNN-Equ actor network to output the mean target joint position at each joint. By design, MS-PPO imposes hard symmetry constraints on the policy learning.
+                </p>
+
+                <h2 id="go2-sim" class="title is-3">Walk-to-One-Side with Go2 Robot</h2>
+                <p>
+                    In this task, we evaluate the task-level symmetry performance of the learned policies on Go2 robot. The locomotion policy is trained using commands restricted to one side, i.e., $c_x \in [-1,0, 1.0] (m/s)$, $c_y \in [0.0, 0.6] (m/s)$, $c_{\text{yaw}}\in[0.0, 1.0](rad/s)$, and evaluated under commands in both directions to validate symmetry generalization.
+                </p>
+                <div class="columns is-multiline">
+                    <div class="column is-half">
+                        <div class="video-card">
+                            <video autoplay controls loop muted playsinline alt="Simulation Results for Walk-to-One-Side (Trot) with Go2 Robot">
+                                <source src="assets/videos/go2-trotting.mp4" type="video/mp4">
+                            </video>
+                            <div class="video-card-content">
+                                <div class="video-title">Simulation Results in <b>Trot</b> Gait</div>
+                                <p>We visualize the evaluation of the Go2 robot walking to one side with trotting gait in simulator. The first row shows the in-distribution command, and the second row shows the out-of-distribution command.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="column is-half">
+                        <div class="video-card">
+                            <video autoplay controls loop muted playsinline alt="Simulation Results for Walk-to-One-Side (Pronk) with Go2 Robot">
+                                <source src="assets/videos/go2-pronking.mp4" type="video/mp4">
+                            </video>
+                            <div class="video-card-content">
+                                <div class="video-title">Simulation Results in <b>Pronk</b> Gait</div>
+                                <p>
+                                    We show the evaluation of the Go2 robot walking to one side with pronking gait in simulator. The first row shows the in-distribution command, and the second row shows the out-of-distribution command.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h2 id="cyberdog2-sim" class="title is-3">Bipedal Locomotion with Cyberdog2 Robot</h2>
+                <p>
+                    <b>Walk-on-Slope:</b> This task requires the Cyberdog2 robot to stand up and walk on an inclined flat surface using two rear feet.
+                </p>
+                <p>
+                    <b>Stand-and-Turn:</b> This task requires the Cyberdog2 robot to stand up on two feet and follow the input heading commands.
+                </p>
+                <div class="columns is-multiline">
+                    <div class="column is-half">
+                        <div class="video-card">
+                            <video autoplay controls loop muted playsinline alt="Walk-on-Slope and Stand-and-Turn with Cyberdog2 Robot">
+                                <source src="assets/videos/cyberdog2.mp4" type="video/mp4">
+                            </video>
+                            <div class="video-card-content">
+                                <div class="video-title">Simulation Results for bipedal locomotion</div>
+                                <p>
+                                    We show the evaluation of the Cyberdog2 robot walk-on-slope (first row) and standing and turning (second row) in simulator. 
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h2 id="go2-real" class="title is-3">Real-World Experiments with Go2 Robot</h2>
+                <p>
+                    We deployed the trot gaits of the four policies on a physical Unitree Go2 robot to test sim-to-real adaptation. Each policy was tested with $c_\omega = \pm 1$ $rad/s$ and $c_x=c_y=0$ $m/s$ via a remote controller for 15 seconds. Thus, the desired behavior is in-place rotation with no drift. MS-PPO achieved nearly in-place turning for both commands, PPO-EMLP exhibited moderate drift, consistent with its behavior in the training set, where the robot is turning left. PPO-MLP and MI-PPO, however, showed significant drift. Furthermore, MI-PPO failed to maintain a stable gait or accurately track the command velocities. These results are consistent with our observation in the simulation test and demonstrate MS-PPO's superior capability for out-of-distribution generalization on physical hardware. 
+                </p>
+                
+                <div class="columns is-multiline">
+                    <div class="column is-full">
+                        <div class="video-card">
+                            <video autoplay controls loop muted playsinline alt="Video">
+                                <source src="assets/videos/go2-real.mp4" type="video/mp4">
+                            </video>
+                            <div class="video-card-content">
+                                <div class="video-title">Real-World Experiments with Go2 Robot</div>
+                                <p>
+                                    We show the evaluation of the Go2 robot walk-to-one-side with trotting gait. The command is in-distribution (first row) and out-of-distribution (second row).
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // Handle copying citation text
+        const copyCitation = async () => {
+            try {
+                const citationText = document.getElementById('citation-text').innerText;
+                await navigator.clipboard.writeText(citationText);
+                
+                const toast = document.getElementById('toast');
+                toast.classList.remove('is-hidden');
+                setTimeout(() => toast.classList.add('is-hidden'), 2000);
+            } catch (err) {
+                console.error('Failed to copy citation:', err);
+            }
+        };
+
+        // Handle dark/light theme toggling
+        const updateTheme = (isDark) => {
+            const html = document.documentElement;
+            const themeIcon = document.getElementById('theme-icon');
+            
+            // Update theme
+            html.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            
+            // Update icon
+            themeIcon.classList.remove('fa-moon', 'fa-sun');
+            themeIcon.classList.add(isDark ? 'fa-sun' : 'fa-moon');
+            
+            // Update images
+            document.querySelectorAll('img[data-dark-src]').forEach(img => {
+                const desiredSrc = img.getAttribute(isDark ? 'data-dark-src' : 'data-light-src');
+                if (!img.src.includes(desiredSrc)) {
+                    img.src = desiredSrc;
+                } else {
+                    // Force reload for Safari
+                    img.src = desiredSrc + '?v=' + Date.now();
+                }
+            });
+        };
+
+        const toggleDarkMode = () => {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            updateTheme(!isDark);
+        };
+
+        // Listen for system theme changes
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+            updateTheme(e.matches);
+        });
+    </script>
+</body>
+  
+</html>
